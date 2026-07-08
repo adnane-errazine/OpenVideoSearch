@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# Alembic compiled migrations
+db/migrations/versions/*.pyc

@@ -1,0 +1,99 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+eggs/
+.eggs/
+# Anchored to repo root: a bare `lib/`/`lib64/` also matches apps/web/src/lib/ (the SPA's
+# API client + types), which silently dropped them from the repo and broke the CI build.
+/lib/
+/lib64/
+parts/
+sdist/
+var/
+wheels/
+*.so
+.installed.cfg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# uv
+.uv/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+*.log
+
+# Type checking
+.mypy_cache/
+.dmypy.json
+.ty_cache/
+
+# Node (any location — never commit installed packages)
+node_modules/
+
+# Web app
+apps/web/dist/
+apps/web/.vite/
+apps/web/*.tsbuildinfo
+apps/web/coverage/
+
+# Data / artifacts
+data/
+model-cache/
+*.db
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.wav
+*.mp3
+
+# Experiments (local scratch, never committed)
+experiments/
+
+# AI / IDE assistants
+.claude/
+.cursor/
+.playwright/
+docs/superpowers/
+docs/brainstorming/
+docs/toIgnore/
+.firecrawl/
+.superpowers/
+.codex
+
+# Git worktrees
+.worktrees/
+
+# Local dev
+dev/
+
+# Eval
+eval/

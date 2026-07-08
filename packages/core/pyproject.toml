@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "openvideosearch-core"
+version = "0.1.0"
+description = "OpenVideoSearch core data models, backend ABCs, and configuration"
+requires-python = ">=3.12"
+dependencies = [
+    "nanoid>=2.0.0",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["openvideosearch_core"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+]

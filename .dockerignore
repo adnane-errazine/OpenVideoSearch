@@ -1,0 +1,59 @@
+# Version control and local project metadata
+.git
+.github
+.claude
+.codex
+.cursor
+.playwright
+.superpowers
+.vscode
+.idea
+
+# Python caches and build output
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ty_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Virtual environments and package-manager caches
+.venv/
+venv/
+ENV/
+env/
+.uv/
+
+# Frontend caches and build output
+apps/web/node_modules/
+apps/web/dist/
+apps/web/.vite/
+apps/web/*.tsbuildinfo
+apps/web/coverage/
+
+# Runtime data, local secrets, and media artifacts
+.env
+.env.*
+data/
+model-cache/
+*.db
+*.log
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.wav
+*.mp3
+
+# Local scratch
+dev/
+experiments/
+docs/toIgnore/

@@ -1,0 +1,22 @@
+# ── GPU OVERLAY ───────────────────────────────────────────────────────────────
+# Hands the ingestion worker the NVIDIA GPU so ffmpeg transcode can offload H.264
+# encoding to NVENC (h264_nvenc) instead of CPU-bound libx264.
+#
+# This is a SEPARATE file (not in the base) because its mere presence requires an
+# nvidia runtime — `docker compose up` aborts on a CPU-only host if `gpus:` is set.
+# Keeping it here leaves compose.yml CPU-safe and makes the GPU strictly opt-in.
+#
+# NVIDIA_DRIVER_CAPABILITIES must include "video" for the encode engine — the
+# default "compute,utility" set does NOT expose NVENC. If no GPU is reachable the
+# transcode stage auto-probes and falls back to libx264 (see stages/transcode.py).
+#
+# Usage — layer it onto the base file (only on a host with an NVIDIA GPU):
+#   docker compose -f compose.yml -f compose.gpu.yml up
+# On a CPU-only host, just run `docker compose up` (base file) — no GPU, no NVENC.
+# ──────────────────────────────────────────────────────────────────────────────
+
+services:
+  worker:
+    gpus: all
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: all

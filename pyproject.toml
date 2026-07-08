@@ -1,0 +1,44 @@
+[tool.uv.workspace]
+members = [
+    "packages/core",
+    "apps/api",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP"]
+ignore = ["N999"]
+
+[tool.ty.environment]
+python-version = "3.12"
+root = ["packages/core", "apps/api"]
+
+[tool.ty.src]
+include = ["packages", "apps/api/api"]
+
+[tool.ty.terminal]
+output-format = "concise"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["apps/api/tests", "packages/core/tests", "eval/tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "--import-mode=importlib"
+pythonpath = ["eval"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.15.9",
+    "ty>=0.0.0a1",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=0.23",
+    "httpx>=0.27",
+    "aiosqlite>=0.22",
+    "pre-commit>=4.6.0",
+]
+

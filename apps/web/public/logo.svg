@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 52" width="264" height="52">
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;800&amp;display=swap');
+    </style>
+  </defs>
+
+  <!-- Left lens — outer glow -->
+  <circle cx="20" cy="30" r="14" fill="#4F46E5" fill-opacity="0.1"/>
+  <!-- Left lens — ring -->
+  <circle cx="20" cy="30" r="13" stroke="#4F46E5" stroke-width="1.5" fill="none"/>
+  <!-- Left lens — pupil -->
+  <circle cx="20" cy="30" r="6.8" fill="#4F46E5"/>
+  <!-- Left lens — specular highlight -->
+  <circle cx="16.6" cy="26.8" r="1.9" fill="white"/>
+
+  <!-- Right lens — outer glow -->
+  <circle cx="50" cy="30" r="14" fill="#4F46E5" fill-opacity="0.1"/>
+  <!-- Right lens — ring -->
+  <circle cx="50" cy="30" r="13" stroke="#4F46E5" stroke-width="1.5" fill="none"/>
+  <!-- Right lens — pupil -->
+  <circle cx="50" cy="30" r="6.8" fill="#4F46E5"/>
+  <!-- Right lens — specular highlight -->
+  <circle cx="46.6" cy="26.8" r="1.9" fill="white"/>
+
+  <!-- Camera viewfinder bracket — left -->
+  <path d="M 11 18.5 L 20 12.5 L 29 18.5"
+        stroke="#0F766E" stroke-width="1.7"
+        stroke-linecap="round" stroke-linejoin="round"
+        fill="none"/>
+
+  <!-- Camera viewfinder bracket — right -->
+  <path d="M 41 18.5 L 50 12.5 L 59 18.5"
+        stroke="#0F766E" stroke-width="1.7"
+        stroke-linecap="round" stroke-linejoin="round"
+        fill="none"/>
+
+  <!-- Wordmark -->
+  <text
+    x="74" y="35"
+    font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif"
+    font-size="22"
+    letter-spacing="-0.55"
+  >
+    <tspan font-weight="800" fill="#1A1208">Open</tspan><tspan font-weight="800" fill="#4F46E5">Video</tspan><tspan font-weight="500" fill="#7C6954">Search</tspan>
+  </text>
+</svg>

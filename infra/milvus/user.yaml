@@ -1,0 +1,10 @@
+# Milvus config overlay (merged over the image's milvus.yaml; only log.level is hot-applied).
+# Drops Milvus's INFO flood and the WARN clock-skew spam (noisy + harmless under WSL's wobbly clock)
+# while keeping real errors on the console.
+#
+# NOTE: one [DEBUG] line from the metrics thread-watcher (~every 30s) survives this. It bypasses
+# log.level, and log.stdout / log.file.rootPath are locked at logger init *before* this overlay is
+# merged, so they can't redirect it either. Fully silencing it would mean vendoring the whole
+# milvus.yaml — not worth it for one harmless line.
+log:
+  level: error

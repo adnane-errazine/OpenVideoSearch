@@ -1,0 +1,144 @@
+# Local model inference services — STANDALONE compose project.
+#
+# Runs the GPU inference services (ASR, plus the optional vLLM VLM/embed/reranker) on their
+# own, each published to a host port. They are NOT joined to the app's compose network — the
+# app reaches them over the host via http://localhost:<port> (see .env / docs/local-models.md).
+#
+# Usage:
+#   docker compose -f compose.models.yml up --build
+#   docker compose -f compose.models.yml up asr-faster-whisper   # one service at a time
+#
+# Cleanup:
+#   docker compose -f compose.models.yml down
+#
+# Note: the ingestion worker's NVENC GPU access lives in compose.gpu.yml (overlay on the base
+# stack), not here. See docs/local-models.md for model links, setup, and .env configuration.
+
+services:
+  # VLM / agent model
+  # Model: Qwen/Qwen3.5-9B
+  # Hugging Face: https://huggingface.co/Qwen/Qwen3.5-9B
+  # App config: VLM_INGESTION_OPENAI_COMPATIBLE_BASE_URL=http://localhost:8100/v1,
+  #             VLM_INGESTION_OPENAI_COMPATIBLE_MODEL=qwen3.5-9b
+  #             (same values for VLM_CHAT_OPENAI_COMPATIBLE_* to share one server)
+  # vllm-vlm:
+  #   image: vllm/vllm-openai:v0.11.0
+  #   gpus: all
+  #   ports:
+  #     - "8100:8000"
+  #   entrypoint: ["vllm", "serve"]
+  #   command:
+  #     - Qwen/Qwen3.5-9B
+  #     - --served-model-name
+  #     - qwen3.5-9b
+  #     - --max-model-len
+  #     - "131072"
+  #     - --gpu-memory-utilization
+  #     - "0.55"
+  #     # Reasoning bricks: extract <think> into the OpenAI-compatible `reasoning` field so the
+  #     # agent can capture/replay it (REQUIRED — without --reasoning-parser, reasoning leaks
+  #     # into content and breaks structured parsing). Tool parser enables structured tool_calls
+  #     # alongside reasoning. Qwen3 family → reasoning-parser qwen3, tool-call-parser hermes.
+  #     - --reasoning-parser
+  #     - qwen3
+  #     - --enable-auto-tool-choice
+  #     - --tool-call-parser
+  #     - hermes
+  #   restart: unless-stopped
+
+  # # Embedding model
+  # # Model: Qwen/Qwen3-Embedding-0.6B
+  # # Hugging Face: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+  # # App config: EMBED_OPENAI_COMPATIBLE_BASE_URL=http://localhost:8101/v1,
+  # #             EMBED_OPENAI_COMPATIBLE_MODEL=qwen3-embed-0.6b, EMBED_DIM=1024
+  # vllm-embed:
+  #   image: vllm/vllm-openai:v0.11.0
+  #   gpus: all
+  #   ports:
+  #     - "8101:8000"
+  #   entrypoint: ["vllm", "serve"]
+  #   command:
+  #     - Qwen/Qwen3-Embedding-0.6B
+  #     - --served-model-name
+  #     - qwen3-embed-0.6b
+  #     - --runner
+  #     - pooling
+  #     - --task
+  #     - embed
+  #     - --max-model-len
+  #     - "8192"
+  #     - --gpu-memory-utilization
+  #     - "0.20"
+  #   restart: unless-stopped
+
+  # # Reranker — vLLM serving Qwen3-Reranker-0.6B via /rerank (Jina/Cohere-compatible)
+  # # Model: Qwen/Qwen3-Reranker-0.6B
+  # # Hugging Face: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B
+  # # App config: RERANKER_COHERE_COMPATIBLE_BASE_URL=http://localhost:8102/v1,
+  # #             RERANKER_COHERE_COMPATIBLE_MODEL=qwen3-reranker-0.6b
+  # # Note: --hf_overrides is required; vLLM does not auto-detect the classifier token
+  # #       config for Qwen3-Reranker without it.
+  # vllm-reranker:
+  #   image: vllm/vllm-openai:v0.11.0
+  #   gpus: all
+  #   ports:
+  #     - "8102:8000"
+  #   entrypoint: ["vllm", "serve"]
+  #   command:
+  #     - Qwen/Qwen3-Reranker-0.6B
+  #     - --served-model-name
+  #     - qwen3-reranker-0.6b
+  #     - --host
+  #     - "0.0.0.0"
+  #     - --max-model-len
+  #     - "8192"
+  #     - --gpu-memory-utilization
+  #     - "0.15"
+  #     - --dtype
+  #     - bfloat16
+  #     - --trust-remote-code
+  #     - --hf_overrides
+  #     - '{"architectures": ["Qwen3ForSequenceClassification"],"classifier_from_token": ["no", "yes"],"is_original_qwen3_reranker": true}'
+  #   restart: unless-stopped
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)\" || exit 1"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 5
+
+  # faster-whisper ASR (local default)
+  # Model: Systran/faster-whisper-large-v3 (CTranslate2)
+  # Hugging Face: https://huggingface.co/Systran/faster-whisper-large-v3
+  # Built from inference/asr-faster-whisper/ - a small FastAPI server wrapping
+  # faster-whisper. Streams arbitrarily long audio (no upload cap, no chunking) and
+  # returns word-level timestamps. Lives in its own container because it needs
+  # CTranslate2 + cuDNN, which we do not want in the main API image.
+  # App config: ASR_OPENAI_COMPATIBLE_BASE_URL=http://localhost:8104/v1,
+  #             ASR_OPENAI_COMPATIBLE_MODEL=large-v3, ASR_MAX_UPLOAD_BYTES=0
+  asr-faster-whisper:
+    build:
+      context: ./inference/asr-faster-whisper
+      dockerfile: Dockerfile
+    gpus: all
+    ports:
+      - "8104:8000"
+    environment:
+      FW_MODEL: large-v3
+      FW_DEVICE: cuda
+      FW_COMPUTE_TYPE: float16
+      # Batched inference: chunks decoded together on the GPU for a big per-file speedup.
+      # Lower toward 4 if an 8 GB card hits CUDA OOM; raise on larger GPUs.
+      FW_BATCH_SIZE: 8
+    volumes:
+      - fw-model-cache:/models
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)\" || exit 1"]
+      interval: 300s
+      timeout: 10s
+      retries: 5
+      # large-v3 (~3 GB) downloads on first start; stay unhealthy, not failed, until ready.
+      start_period: 600s
+
+volumes:
+  fw-model-cache:

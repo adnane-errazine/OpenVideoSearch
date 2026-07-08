@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <!-- Left lens — outer glow -->
+  <circle cx="13" cy="28" r="11.5" fill="#4F46E5" fill-opacity="0.12"/>
+  <!-- Left lens — ring -->
+  <circle cx="13" cy="28" r="10.5" stroke="#4F46E5" stroke-width="1.6" fill="none"/>
+  <!-- Left lens — pupil -->
+  <circle cx="13" cy="28" r="5.3" fill="#4F46E5"/>
+  <!-- Left lens — specular highlight -->
+  <circle cx="10.4" cy="25.6" r="1.5" fill="white"/>
+
+  <!-- Right lens — outer glow -->
+  <circle cx="35" cy="28" r="11.5" fill="#4F46E5" fill-opacity="0.12"/>
+  <!-- Right lens — ring -->
+  <circle cx="35" cy="28" r="10.5" stroke="#4F46E5" stroke-width="1.6" fill="none"/>
+  <!-- Right lens — pupil -->
+  <circle cx="35" cy="28" r="5.3" fill="#4F46E5"/>
+  <!-- Right lens — specular highlight -->
+  <circle cx="32.4" cy="25.6" r="1.5" fill="white"/>
+
+  <!-- Camera viewfinder bracket — left -->
+  <path d="M 5 17.5 L 13 12 L 21 17.5"
+        stroke="#0F766E" stroke-width="1.6"
+        stroke-linecap="round" stroke-linejoin="round"
+        fill="none"/>
+
+  <!-- Camera viewfinder bracket — right -->
+  <path d="M 27 17.5 L 35 12 L 43 17.5"
+        stroke="#0F766E" stroke-width="1.6"
+        stroke-linecap="round" stroke-linejoin="round"
+        fill="none"/>
+</svg>

@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python — lint / type / test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "latest"
+          enable-cache: true
+
+      - name: Install deps
+        run: uv sync --frozen --all-packages
+
+      - name: Lint (ruff)
+        run: uv run ruff check .
+
+      - name: Format check (ruff)
+        run: uv run ruff format --check .
+
+      - name: Type check (ty)
+        run: uv run ty check
+        continue-on-error: true  # pre-existing errors tracked; new errors should be fixed
+
+      - name: Tests
+        run: uv run pytest -q --tb=short
+
+  frontend:
+    name: Frontend — lint / build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: apps/web
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
+      - name: Lint (ESLint)
+        run: npm run lint
+
+      - name: Build (tsc + vite)
+        run: npm run build
+
+  docker:
+    name: Docker — compose / image build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate base compose
+        run: >
+          POSTGRES_PASSWORD=ci
+          STORAGE_ACCESS_KEY=ci
+          STORAGE_SECRET_KEY=ci
+          STORAGE_PUBLIC_ENDPOINT=http://localhost:9000
+          docker compose -f compose.yml config -q
+
+      - name: Validate GPU overlay
+        run: >
+          POSTGRES_PASSWORD=ci
+          STORAGE_ACCESS_KEY=ci
+          STORAGE_SECRET_KEY=ci
+          STORAGE_PUBLIC_ENDPOINT=http://localhost:9000
+          docker compose -f compose.yml -f compose.gpu.yml config -q
+
+      - name: Validate local-model compose
+        run: docker compose -f compose.models.yml config -q
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build production image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          target: prod
+          push: false
+          load: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

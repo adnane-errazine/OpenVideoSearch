@@ -1,0 +1,274 @@
+# ── DEVELOPMENT COMPOSE ───────────────────────────────────────────────────────
+# Hot-reload API/worker, Vite dev server, and all debug tools always on.
+# Phoenix tracing is always active — no --profile flag needed.
+#
+# Usage:
+#   docker compose -f compose.dev.yml up
+#   docker compose -f compose.dev.yml up --build   # after dep changes
+#   docker compose -f compose.dev.yml down -v      # wipe volumes
+#
+# Service URLs:
+#   API          http://localhost:8000       (docs: /api/docs)
+#   Web UI       http://localhost:3000
+#   Phoenix      http://localhost:6006       (tracing)
+#   MinIO S3     http://localhost:9000
+#   MinIO UI     http://localhost:9001       minioadmin / minioadmin
+#   Attu         http://localhost:8080       (Milvus GUI)
+#   RedisInsight http://localhost:5540       (Redis GUI)
+#   Milvus gRPC  http://localhost:19530
+#   Postgres     localhost:5432              postgres / postgres
+#   Redis        localhost:6379
+# ──────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # Relational DB — dev defaults
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: openvideosearch
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Pub/sub broker + arq job queue
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --loglevel warning
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Milvus dependency
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.18
+    environment:
+      ETCD_AUTO_COMPACTION_MODE: revision
+      ETCD_AUTO_COMPACTION_RETENTION: "1000"
+      ETCD_QUOTA_BACKEND_BYTES: "4294967296"
+      ETCD_SNAPSHOT_COUNT: "50000"
+    command: >
+      etcd
+      --advertise-client-urls=http://etcd:2379
+      --listen-client-urls=http://0.0.0.0:2379
+      --data-dir=/etcd
+      --log-level=warn
+    volumes:
+      - etcd_data:/etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Vector DB
+  milvus:
+    image: milvusdb/milvus:v2.5.9
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+      MINIO_BUCKET_NAME: milvus
+      MINIO_ACCESS_KEY_ID: minioadmin
+      MINIO_SECRET_ACCESS_KEY: minioadmin
+      MINIO_USE_SSL: "false"
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    volumes:
+      - milvus_data:/var/lib/milvus
+      # Quiet Milvus's chatty stdout (DEBUG thread-watcher + WARN clock-skew). The LOG_LEVEL env is
+      # ignored by some of its loggers, so we pin log.level via this config overlay. See the file.
+      - ./infra/milvus/user.yaml:/milvus/configs/user.yaml:ro
+    depends_on:
+      etcd:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9091/healthz || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 6
+
+  # Object storage
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9000/minio/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Creates app buckets on first start then exits
+  minio-init:
+    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+        mc alias set local http://minio:9000 minioadmin minioadmin &&
+        mc mb --ignore-existing local/openvideosearch &&
+        mc mb --ignore-existing local/milvus
+      "
+      # NOTE: No anonymous policy — frames are served via presigned URLs.
+      # Real frame keys are under media/{id}/frames/…, not /frames/.
+    restart: "no"
+
+  # Milvus GUI — browse collections, inspect indexes, run queries
+  attu:
+    image: zilliz/attu:v2.5.10
+    ports:
+      - "8080:3000"
+    environment:
+      MILVUS_URL: milvus:19530
+    depends_on:
+      milvus:
+        condition: service_healthy
+
+  # Redis GUI — browse keys, inspect streams and queues
+  redisinsight:
+    image: redis/redisinsight:2.64.0
+    ports:
+      - "5540:5540"
+    depends_on:
+      - redis
+
+  # LLM observability — traces agent runs, tool calls, token usage
+  phoenix:
+    image: arizephoenix/phoenix:version-13.19.1
+    ports:
+      - "6006:6006"   # Phoenix UI + OTLP HTTP (/v1/traces)
+      - "4317:4317"   # OTLP gRPC
+    environment:
+      - PHOENIX_WORKING_DIR=/phoenix
+      - PHOENIX_LOG_SQL=false
+    volumes:
+      - phoenix_data:/phoenix
+    healthcheck:
+      # This GET / is logged by Phoenix's uvicorn as "GET / 200 OK". Nothing depends on Phoenix being
+      # healthy, so poll infrequently to keep that line out of the logs (was every 10s → 120s).
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:6006')"]
+      interval: 300s
+      timeout: 5s
+      retries: 5
+
+  # FastAPI — hot-reload, source mounted
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: dev
+    command: >
+      uv run uvicorn api.main:app
+      --reload
+      --reload-dir /app/apps/api/api
+      --reload-dir /app/packages
+      --host 0.0.0.0
+      --port 8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - api_venv:/app/.venv
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/openvideosearch
+      REDIS_URL: redis://redis:6379
+      STORAGE_ENDPOINT: http://minio:9000
+      STORAGE_PUBLIC_ENDPOINT: http://localhost:9000
+      MILVUS_URI: http://milvus:19530
+      PHOENIX_COLLECTOR_ENDPOINT: http://phoenix:6006
+      UV_LINK_MODE: copy
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      milvus:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  # arq worker — hot-reload, source mounted
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: dev
+    command: uv run python -m arq api.worker.WorkerSettings
+    volumes:
+      - .:/app
+      - worker_venv:/app/.venv
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/openvideosearch
+      REDIS_URL: redis://redis:6379
+      STORAGE_ENDPOINT: http://minio:9000
+      STORAGE_PUBLIC_ENDPOINT: http://localhost:9000
+      MILVUS_URI: http://milvus:19530
+      UV_LINK_MODE: copy
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      milvus:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  # Vite dev server — HMR, proxies /api → api:8000
+  web:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./apps/web:/app
+      - web_node_modules:/app/node_modules
+    environment:
+      API_PROXY_TARGET: http://api:8000
+    depends_on:
+      - api
+
+# Named volumes persist across `docker compose down`. Use `down -v` to remove them.
+volumes:
+  postgres_data:
+  redis_data:
+  etcd_data:
+  milvus_data:
+  minio_data:
+  phoenix_data:
+  api_venv:
+  worker_venv:
+  web_node_modules:
