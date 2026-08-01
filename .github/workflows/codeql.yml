@@ -30,8 +30,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: github/codeql-action/init@v3
+      - uses: github/codeql-action/init@v3.37.3
         with:
           languages: javascript-typescript,python
 
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@v3.37.3
