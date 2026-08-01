@@ -19,5 +19,5 @@ packages = ["openvideosearch_core"]
 [dependency-groups]
 dev = [
     "pytest>=8.0",
-    "pytest-asyncio>=0.23",
+    "pytest-asyncio>=1.4.0",
 ]
