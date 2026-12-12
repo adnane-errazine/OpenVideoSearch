@@ -188,7 +188,7 @@ What is coming next:
 
 ## Author
 
-Built by [Adnane Errazine](https://adnane-errazine.github.io/).
+Built by [Adnane Errazine](https://adnane-errazine.dev/).
 
 ---
 
